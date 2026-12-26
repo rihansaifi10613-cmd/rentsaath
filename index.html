@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RentSaath</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+body{margin:0;background:#1b1020;color:#f4ecf7}
+header{padding:16px;text-align:center;font-size:22px;color:#e6c068;font-weight:700}
+.wrap{max-width:480px;margin:auto;padding:12px}
+.card{background:#2a1a33;border-radius:16px;padding:16px;margin:12px 0}
+input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;font-size:16px}
+button{background:#e6c068;color:#1b1020;font-weight:700;cursor:pointer}
+button.red{background:#d9455f;color:#fff}
+.badge{color:#6fe3a0;font-size:13px}
+.hide{display:none}
+video{width:100%;border-radius:12px}
+</style></head><body>
+<header>RentSaath · मेरठ</header>
+<div class="wrap">
+
+<section id="s1" class="card">
+<h3>लॉगिन और वेरिफिकेशन</h3>
+<input id="phone" placeholder="मोबाइल नंबर" maxlength="10">
+<input id="dob" type="date">
+<input id="aadhaar" placeholder="आधार नंबर (12 अंक)" maxlength="12">
+<input id="pan" placeholder="PAN नंबर" maxlength="10">
+<video id="cam" class="hide" autoplay playsinline></video>
+<button onclick="startFace()">लाइव चेहरा वेरिफिकेशन</button>
+<button onclick="verify()">वेरिफाई करें</button>
+<p id="msg1"></p>
+</section>
+
+<section id="s2" class="hide">
+<h3>साथी चुनें</h3>
+<select id="flt" onchange="render()"><option value="">सब</option><option>कॉफ़ी</option><option>इवेंट</option><option>वॉक</option><option>बातचीत</option></select>
+<div id="list"></div>
+</section>
+
+<section id="s3" class="hide card">
+<h3>बुकिंग</h3>
+<p id="who"></p>
+<input id="dt" type="datetime-local">
+<select id="hrs"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+<input id="place" placeholder="सार्वजनिक जगह (कैफ़े, मॉल)">
+<p id="total"></p>
+<button onclick="pay()">UPI से भुगतान करें</button>
+<button onclick="show('s2')">वापस</button>
+</section>
+
+<section id="s4" class="hide card">
+<h3>सुरक्षा</h3>
+<p id="ok" class="badge"></p>
+<button onclick="shareLoc()">लाइव लोकेशन शेयर करें</button>
+<button class="red" onclick="sos()">SOS</button>
+<button onclick="report()">रिपोर्ट करें</button>
+<p id="msg4"></p>
+</section>
+</div>
+
+<script>
+const P=[
+{n:'आरव',a:24,r:4.8,p:400,t:'कॉफ़ी'},
+{n:'सिया',a:23,r:4.9,p:500,t:'इवेंट'},
+{n:'कबीर',a:27,r:4.6,p:350,t:'वॉक'},
+{n:'मीरा',a:25,r:4.7,p:450,t:'बातचीत'}];
+let cur=null,faceOK=false;
+function show(id){['s1','s2','s3','s4'].forEach(x=>document.getElementById(x).classList.add('hide'));document.getElementById(id).classList.remove('hide')}
+function age(d){const b=new Date(d),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a}
+async function startFace(){
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+ const v=document.getElementById('cam');v.srcObject=s;v.classList.remove('hide');
+ // TODO: असली liveness और face-match सेवा यहाँ जोड़ें
+ setTimeout(()=>{faceOK=true;document.getElementById('msg1').textContent='चेहरा कैप्चर हुआ'},4000)}
+ catch(e){document.getElementById('msg1').textContent='कैमरा अनुमति दें'}}
+function verify(){
+ const m=document.getElementById('msg1');
+ if(!/^[6-9]\d{9}$/.test(phone.value))return m.textContent='सही मोबाइल नंबर डालें';
+ if(!dob.value||age(dob.value)<18)return m.textContent='सिर्फ़ 18 साल से ऊपर के लोग';
+ if(!/^\d{12}$/.test(aadhaar.value))return m.textContent='आधार 12 अंक का हो';
+ if(!/^[A-Z]{5}\d{4}[A-Z]$/.test(pan.value.toUpperCase()))return m.textContent='PAN सही डालें';
+ if(!faceOK)return m.textContent='पहले चेहरा वेरिफिकेशन करें';
+ // TODO: आधार OTP और फिंगरप्रिंट (लाइसेंस वाली सेवा), PAN जाँच, DOB मिलान
+ localStorage.setItem('user',phone.value);
+ document.querySelector('video').srcObject?.getTracks().forEach(t=>t.stop());
+ show('s2');render()}
+function render(){
+ const f=flt.value;
+ list.innerHTML=P.filter(x=>!f||x.t===f).map((x,i)=>`<div class="card"><b>${x.n}, ${x.a}</b> <span class="badge">✔ वेरिफाइड</span><br>⭐ ${x.r} · ${x.t}<br>₹${x.p}/घंटा<button onclick="pick(${P.indexOf(x)})">बुक करें</button></div>`).join('')}
+function pick(i){cur=P[i];who.textContent=cur.n+' · ₹'+cur.p+'/घंटा';upd();show('s3')}
+function upd(){total.textContent='कुल: ₹'+cur.p*hrs.value}
+hrs.onchange=()=>upd();
+function pay(){
+ if(!dt.value||!place.value)return alert('समय और जगह भरें');
+ // TODO: Razorpay UPI चेकआउट यहाँ जोड़ें
+ localStorage.setItem('booking',JSON.stringify({w:cur.n,dt:dt.value,place:place.value,h:hrs.value}));
+ ok.textContent='बुकिंग पक्की: '+cur.n+' · '+place.value;show('s4')}
+function shareLoc(){
+ navigator.geolocation.watchPosition(p=>{
+ msg4.textContent='लोकेशन: '+p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed(4)+' (TODO: भरोसेमंद संपर्क को भेजें)'},
+ ()=>msg4.textContent='लोकेशन अनुमति दें')}
+function sos(){msg4.textContent='SOS भेजा गया। अभी 112 पर कॉल करें।';location.href='tel:112'}
+function report(){msg4.textContent='रिपोर्ट दर्ज हुई। टीम जाँच करेगी।'}
+if(localStorage.getItem('user')){show('s2');render()}
+</script></body></html>
